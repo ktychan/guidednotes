@@ -268,15 +268,22 @@ local function build_lines()
       for i = 0, 6 do
         local day   = week.days[i]
         local parts = {}
+        local colour = (day.is_lec and sch.colour)
+                       and "\\cellcolor{" .. MONTH[day.m] .. "}" or ""
 
-        if day.assess then
+        if day.assess and day.is_lec and day.class_no then
+          -- A class and an assessment on the same day share one line: the
+          -- circle on the left, the assessment flush right, so the row is no
+          -- taller than a row of circles alone.
+          table.insert(parts, colour .. "\\classnoassessment{" .. day.class_no
+                              .. "}{" .. table.concat(day.assess, ", ") .. "}")
+        elseif day.assess then
           for _, a in ipairs(day.assess) do
             table.insert(parts, "\\assessment{" .. a .. "}")
           end
         end
 
-        if day.is_lec then
-          local colour = sch.colour and "\\cellcolor{" .. MONTH[day.m] .. "}" or ""
+        if day.is_lec and not (day.assess and day.class_no) then
           if day.class_no then
             table.insert(parts, colour .. "\\classno{" .. day.class_no .. "}")
           elseif day.special then
@@ -521,8 +528,10 @@ end
 local function print_schedule(section_name)
   setup_section(section_name)
   tex.print("\\begingroup")
-  tex.print("\\def\\classno#1{\\parbox{2cm}{\\begin{tikzpicture}\\draw[thick,dotted,gray](0,0)circle[radius=2ex];\\node at(0,0){\\color{ScheduleClassNo}#1};\\end{tikzpicture}}}")
-  tex.print("\\def\\assessment#1{\\parbox{1in}{\\footnotesize\\color{ScheduleAssessment}#1}}")
+  tex.print("\\def\\classcircle#1{\\begin{tikzpicture}[baseline=-0.5ex]\\draw[thick,dotted,gray](0,0)circle[radius=2ex];\\node at(0,0){\\color{ScheduleClassNo}#1};\\end{tikzpicture}}")
+  tex.print("\\def\\classno#1{\\parbox{2cm}{\\classcircle{#1}}}")
+  tex.print("\\def\\assessment#1{\\parbox{2cm}{\\raggedleft\\footnotesize\\color{ScheduleAssessment}#1}}")
+  tex.print("\\def\\classnoassessment#1#2{\\parbox{2cm}{\\classcircle{#1}\\hfill{\\footnotesize\\color{ScheduleAssessment}#2}}}")
   tex.print(build_lines())
   tex.print("\\endgroup")
 end
