@@ -13,6 +13,7 @@
 --- Public API:
 ---   M.apply(filename)        parse YAML, set TeX metadata macros, define colours
 ---   M.print_calendars()      emit schedule tables for all calendar=true sections
+---   M.write_weeks(jobname)   write <jobname>.weeks.csv, the pages of each week
 
 local M = {}
 
@@ -329,6 +330,10 @@ end
 function M.parse(filename)
   local f, err = io.open(filename, "r")
   if not f then
+    local found = kpse.find_file(filename)
+    if found then f, err = io.open(found, "r") end
+  end
+  if not f then
     texio.write_nl("guidednotes: cannot open '" .. filename
                    .. "': " .. (err or ""))
     return {}
@@ -537,6 +542,30 @@ function M.print_calendars()
       tex.print("\\clearpage")
     end
   end
+end
+
+--- Write <jobname>.weeks.csv beside the job's other output: one row
+--- "i,a,b" per week, its first and last page in the PDF.
+--- Called from \AtEndDocument in the class; does nothing in a subfile.
+function M.write_weeks(jobname)
+  if type(weeks) ~= "table" or not titlepage or not frontmatter then return end
+  local dir  = os.getenv("TEXMF_OUTPUT_DIRECTORY")
+  local path = jobname .. ".weeks.csv"
+  if dir and dir ~= "" then path = dir .. "/" .. path end
+  local csv = io.open(path, "w")
+  if not csv then
+    texio.write_nl("guidednotes: cannot write " .. path)
+    return
+  end
+  local offset = titlepage + frontmatter
+  local prev   = offset + 1
+  csv:write("i,a,b\n")
+  for i, pagenum in ipairs(weeks) do
+    local b = pagenum + offset - 1
+    csv:write(string.format("%d,%d,%d\n", i, prev, b))
+    prev = b + 1
+  end
+  csv:close()
 end
 
 return M

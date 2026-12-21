@@ -293,6 +293,7 @@
 %
 % ------------------------------------------------------------
 \directlua{weeks = {}}
+\AtEndDocument{\directlua{require("guidednotes").write_weeks("\luaescapestring{\jobname}")}}
 
 \newcounter{week}
 \setcounter{week}{0}
