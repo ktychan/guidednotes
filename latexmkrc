@@ -148,7 +148,7 @@ sub make_slide_copy {
   local $ENV{LATEXMK_NESTED_FIGURE} = 1;
   my $ret = system(@NESTED, "-jobname=$name-slides",
     '-pretex=\PassOptionsToPackage{slides}{guidednotes-typography}', "$fig.tex");
-  die "Latexmk: figure $fig-slides.pdf failed; $root_filename.tex uses it, so it was not built\n" if $ret;
+  die "Latexmk: figure $fig-slides.pdf failed; $tex_basename.tex uses it, so it was not built\n" if $ret;
 }
 
 add_hook('before_xlatex', sub {
@@ -212,7 +212,7 @@ add_hook('before_xlatex', sub {
   local $ENV{LATEXMK_NESTED_XR} = 1;
   foreach my $x (xr_documents()) {
     my $ret = system(@NESTED, job_args($x));
-    die "Latexmk: job $x failed; $root_filename.tex cites its .aux, so it was not built\n" if $ret;
+    die "Latexmk: job $x failed; $tex_basename.tex cites its .aux, so it was not built\n" if $ret;
   }
   return 0;
 });
@@ -224,7 +224,7 @@ add_hook('after_xlatex_analysis', sub {
   foreach my $x (xr_documents()) {
     my $fresh = !-e "$ad$x.aux";
     if ($fresh && system(@NESTED, job_args($x))) {
-      die "Latexmk: job $x failed; $root_filename.tex cites its .aux, so it was not built\n";
+      die "Latexmk: job $x failed; $tex_basename.tex cites its .aux, so it was not built\n";
     }
     rdb_ensure_file($rule, "$ad$x.aux", undef, $fresh ? 1 : 0);
     rdb_ensure_file($rule, $_) foreach project_sources($x);
