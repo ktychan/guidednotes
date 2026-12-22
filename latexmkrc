@@ -64,8 +64,8 @@ sub project_sources {
   }
   close $fh;
   foreach my $f (@in) {
-    next if $out{$f} || $f =~ m{^/};
-    my $g = $dir . $f;
+    next if $out{$f} || ($f =~ m{^/} && index($f, "$root/") != 0);
+    my $g = $f =~ m{^/} ? $f : $dir . $f;
     push @files, $g unless $seen{$g}++;
   }
   return @files;
@@ -117,6 +117,66 @@ add_hook('after_xlatex_analysis', sub {
   if ($cfg && grep { m{guidednotes\.cls$} } rdb_get_source($rule)) {
     rdb_ensure_file($rule, $cfg);
   }
+  return 0;
+});
+
+sub slide_figures {
+  open(my $fh, '<', aux_prefix() . "$root_filename.slidefigs") or return ();
+  my (%seen, @figs);
+  while (<$fh>) {
+    chomp;
+    push @figs, $_ if $_ ne '' && !$seen{$_}++ && -e "$_.tex";
+  }
+  close $fh;
+  return @figs;
+}
+
+sub slide_copy_stale {
+  my ($fig) = @_;
+  my $pdf = "$fig-slides.pdf";
+  return 1 unless -e $pdf;
+  my $t = (stat $pdf)[9];
+  foreach my $s (project_sources("$fig-slides")) {
+    return 1 if !-e $s || (stat $s)[9] > $t;
+  }
+  return 0;
+}
+
+sub make_slide_copy {
+  my ($fig) = @_;
+  my ($name) = $fig =~ m{([^/]+)$};
+  local $ENV{LATEXMK_NESTED_FIGURE} = 1;
+  my $ret = system(@NESTED, "-jobname=$name-slides",
+    '-pretex=\PassOptionsToPackage{slides}{guidednotes-typography}', "$fig.tex");
+  die "Latexmk: figure $fig-slides.pdf failed; $root_filename.tex uses it, so it was not built\n" if $ret;
+}
+
+add_hook('before_xlatex', sub {
+  return 0 if $ENV{LATEXMK_NESTED_FIGURE};
+  foreach my $fig (slide_figures()) {
+    make_slide_copy($fig) if slide_copy_stale($fig);
+  }
+  return 0;
+});
+
+add_hook('after_xlatex_analysis', sub {
+  return 0 if $ENV{LATEXMK_NESTED_FIGURE};
+  foreach my $fig (slide_figures()) {
+    my $fresh = !-e "$fig-slides.pdf";
+    make_slide_copy($fig) if $fresh;
+    rdb_ensure_file($rule, "$fig-slides.pdf", undef, $fresh ? 1 : 0);
+    rdb_ensure_file($rule, $_) foreach project_sources("$fig-slides");
+  }
+  return 0;
+});
+
+add_hook('cleanup_extra_full', sub {
+  foreach my $fig (slide_figures()) {
+    my ($dir, $name) = $fig =~ m{^(.*/)?([^/]+)$};
+    $dir //= '';
+    unlink grep { -f } map { glob } ("$dir$name-slides.*", $dir . aux_prefix() . "$name-slides.*");
+  }
+  unlink aux_prefix() . "$root_filename.slidefigs";
   return 0;
 });
 

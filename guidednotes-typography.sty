@@ -1,0 +1,141 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{guidednotes-typography}[2026/12/21 Fonts and colours shared by every course]
+
+% Fonts and colours, the same in every course.  Two sets of fonts:
+%
+%   \usepackage{guidednotes-typography}            the notes: serif text and math
+%   \usepackage[slides]{guidednotes-typography}    the decks: sans serif text and math
+%
+% A deck turns slides mode on with \PassOptionsToPackage{slides}{guidednotes-typography}
+% before its preamble loads the package.  The build turns it on the same way for
+% the slide copy of a figure (NAME-slides.pdf), so that a figure's labels on a
+% slide are set in the slide fonts.  \GNslidefigures makes a deck use those copies.
+
+\newif\ifGN@slides
+\DeclareOption{slides}{\GN@slidestrue}
+\ProcessOptions\relax
+
+\RequirePackage{amsmath}
+\RequirePackage{fontspec}
+\RequirePackage{unicode-math}
+\RequirePackage{fontawesome5}
+\RequirePackage[dvipsnames]{xcolor}
+
+% ------------------------------------------------------------
+%           FONTS
+% ------------------------------------------------------------
+\ifGN@slides
+  % Fira Sans Light, the text font of the metropolis theme, for the text and for
+  % the letters and digits in math.  The symbols are Pennstander Math
+  % ExtraLight, whose strokes are as thin.  The integral stays Latin Modern:
+  % Pennstander's is taller and pushes text off full slides.  Each BoldFont is
+  % one weight heavier, for \boldmath.
+  \setmainfont{FiraSans-Light.otf}[
+    ItalicFont=FiraSans-LightItalic.otf,
+    BoldFont=FiraSans-Regular.otf,
+    BoldItalicFont=FiraSans-Italic.otf]
+  % In a deck the metropolis theme sets the sans serif font, the decks' text
+  % font; setting it here as well moves the text of most slides by a few points.
+  \@ifclassloaded{beamer}{}{%
+    \setsansfont{FiraSans-Light.otf}[
+      ItalicFont=FiraSans-LightItalic.otf,
+      BoldFont=FiraSans-Regular.otf,
+      BoldItalicFont=FiraSans-Italic.otf]}
+  \setmonofont{Iosevka Term}
+  \setmathfont{PennstanderMath-ExtraLight.otf}[BoldFont=PennstanderMath-Light.otf]
+  \setmathfont[range=it/{latin,Latin,greek,Greek}->up]{FiraSans-LightItalic.otf}[BoldFont=FiraSans-Italic.otf]
+  \setmathfont[range=up/{num,latin,Latin,greek,Greek}]{FiraSans-Light.otf}[BoldFont=FiraSans-Regular.otf]
+  \setmathfont[range=\int]{Latin Modern Math}[BoldFont={Latin Modern Math}]
+  \setmathrm{FiraSans-Light.otf}[BoldFont=FiraSans-Regular.otf]
+  \setboldmathrm{FiraSans-Regular.otf}
+  % amsmath's \eqref sets the number in \normalfont, which is Fira Sans Light,
+  % so it looked thinner than the words around it in a bold frame title.  This
+  % one keeps the surrounding weight, as \ref does.
+  \renewcommand{\eqref}[1]{\textup{(\ref{#1})}}
+\else
+  \setmainfont{TeX Gyre Pagella}
+  \setmonofont{Iosevka Term}
+  \setmathfont{STIX Two Math}
+  \setmathfont[range="20D0-"20FF]{TeX Gyre Pagella Math}
+  \setmathfont[range=bb]{TeX Gyre Termes Math}
+  \setmathfont[range=\int]{Latin Modern Math}
+  \setmathfont[range=\underbrace]{Latin Modern Math}
+\fi
+
+\newfontface{\emojifont}{Noto Color Emoji}[Renderer=Harfbuzz]
+
+% ------------------------------------------------------------
+%           COLOURS
+% ------------------------------------------------------------
+% Western University brand colours
+% Source: https://brand.westernu.ca/visual-identity/colours.html
+
+% Primary colours
+\definecolor{WesternPurple}{HTML}{4F2683}   % PMS 268 C | CMYK 82/100/0/12 | RGB 79/38/131
+\definecolor{WesternWhite}{HTML}{FFFFFF}    % RGB 255/255/255
+
+% Secondary colours
+\definecolor{WesternOrchid}{HTML}{8F55E0}   % PMS 265 C | RGB 154/100/246
+\definecolor{WesternDeepFocus}{HTML}{201436}% PMS 275 C | CMYK 85/90/45/60 | RGB 32/20/54
+\definecolor{WesternBlack}{HTML}{000000}    % PMS Black 6C
+\definecolor{WesternGrey}{HTML}{818284}     % PMS Cool Gray 6C | CMYK 0/0/0/60 | RGB 129/130/132
+
+% Accent colours (use sparingly for small graphic elements only)
+\definecolor{WesternSky}{HTML}{7DEAFB}      % CMYK 40/0/0/0   | RGB 125/234/250
+\definecolor{WesternSpring}{HTML}{B9F876}   % CMYK 40/0/80/0  | RGB 185/248/118
+\definecolor{WesternVivid}{HTML}{FCF05E}    % CMYK 5/0/75/0   | RGB 252/240/94
+\definecolor{WesternTiger}{HTML}{F0A757}    % CMYK 0/20/80/0  | RGB 240/167/87
+
+% The courses' own colours
+\definecolor{main}{HTML}{007355}  % teal
+\definecolor{supp}{HTML}{82218B}  % purple
+\definecolor{attn}{HTML}{B8860B}  % dark gold
+\definecolor{warn}{HTML}{D20000}  % red
+\definecolor{link}{HTML}{1A5C9A}  % blue
+
+% ------------------------------------------------------------
+%           SLIDE COPIES OF FIGURES
+% ------------------------------------------------------------
+% \GNslidefigures, in a deck's preamble: every \includegraphics of a figure
+% standalones/NAME, with or without .pdf, whose source standalones/NAME.tex
+% exists, reads standalones/NAME-slides.pdf instead, the figure in the slide
+% fonts.  The deck lists those figures in .aux/<job>.slidefigs, one per line,
+% and the build makes the copies from that list.  Until a copy exists, the deck
+% reads NAME.pdf, and the build reruns it once the copy is made.
+\ExplSyntaxOn
+\iow_new:N \g__gn_slidefigs_iow
+\str_new:N \l__gn_fig_str
+\cs_new_protected:Npn \__gn_include_graphics:n #1 { \__gn_original_include:n {#1} }
+\cs_generate_variant:Nn \__gn_include_graphics:n { e }
+\cs_new_protected:Npn \__gn_slide_figure:n #1
+  {
+    \str_set:Ne \l__gn_fig_str {#1}
+    \str_if_eq:eeT { \str_range:Nnn \l__gn_fig_str {1} {2} } { ./ }
+      { \str_set:Ne \l__gn_fig_str { \str_range:Nnn \l__gn_fig_str {3} {-1} } }
+    \str_if_eq:eeT { \str_range:Nnn \l__gn_fig_str {-4} {-1} } { .pdf }
+      { \str_set:Ne \l__gn_fig_str { \str_range:Nnn \l__gn_fig_str {1} {-5} } }
+    \str_if_eq:eeTF { \str_range:Nnn \l__gn_fig_str {1} {12} } { standalones/ }
+      {
+        \file_if_exist:nTF { \l__gn_fig_str .tex }
+          {
+            \iow_now:Ne \g__gn_slidefigs_iow { \l__gn_fig_str }
+            \file_if_exist:nTF { \l__gn_fig_str -slides.pdf }
+              { \__gn_include_graphics:e { ./ \l__gn_fig_str -slides.pdf } }
+              { \__gn_include_graphics:n {#1} }
+          }
+          { \__gn_include_graphics:n {#1} }
+      }
+      { \__gn_include_graphics:n {#1} }
+  }
+\NewDocumentCommand \GNslidefigures { }
+  {
+    \AtBeginDocument
+      {
+        \iow_open:Nn \g__gn_slidefigs_iow { \c_sys_jobname_str .slidefigs }
+        \cs_set_eq:NN \__gn_original_include:n \Ginclude@graphics
+        \cs_set_eq:NN \Ginclude@graphics \__gn_slide_figure:n
+      }
+  }
+\ExplSyntaxOff
+
+\endinput
